@@ -1,12 +1,11 @@
 import streamlit as st
-import csv
-import os
+import requests
 from datetime import datetime
 from questions import get_questions
 
 st.set_page_config(page_title="Python UNFV", layout="centered", page_icon="🐍")
 
-# Inicializar sesión (Agregamos la variable "usuario")
+# Inicializar sesión
 if "usuario" not in st.session_state:
     st.session_state.usuario = ""
 if "current_question" not in st.session_state:
@@ -19,7 +18,7 @@ st.title("🐍 Python UNFV - Entrenamiento Rápido")
 st.markdown("**¡Mejora tu programación en minutos progresivamente!**")
 
 # ==========================================
-# 1. PANTALLA DE INGRESO (Pedir Nombre)
+# 1. PANTALLA DE INGRESO
 # ==========================================
 if st.session_state.usuario == "":
     st.info("👋 ¡Hola! Para registrar tu progreso, por favor ingresa tu nombre antes de empezar.")
@@ -44,31 +43,30 @@ else:
         st.success(f"🎉 ¡Excelente trabajo, **{st.session_state.usuario}**! Has completado el entrenamiento.\n\n**Tu puntaje final: {st.session_state.score}/{total}**")
         
         # ==========================================
-        # 3. ALMACENAMIENTO DE DATOS EN CSV
+        # 3. ALMACENAMIENTO DE DATOS EN GOOGLE SHEETS
         # ==========================================
-        archivo_csv = "resultados_alumnos.csv"
-        
-        # Guardamos los datos solo una vez al llegar a la pantalla final
         if "datos_guardados" not in st.session_state:
-            # Verificamos si el archivo ya existe para no repetir los encabezados
-            archivo_existe = os.path.isfile(archivo_csv)
+            # URL de tu formulario (cambiamos viewform por formResponse para que lo envíe en vez de mostrarlo)
+            url_formulario = "https://docs.google.com/forms/d/e/1FAIpQLSdzbfxjZ0rDG3AN8zckxK1MlBzmIz609ILfOOekPPGf1xOd5A/formResponse"
             
-            # Abrimos el archivo en modo 'a' (append/añadir)
-            with open(archivo_csv, mode="a", newline="", encoding="utf-8") as file:
-                writer = csv.writer(file)
-                
-                # Si el archivo es nuevo, le creamos los encabezados
-                if not archivo_existe:
-                    writer.writerow(["Fecha y Hora", "Nombre del Alumno", "Puntaje", "Total Preguntas"])
-                
-                # Escribimos los resultados
-                fecha_hoy = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
-                writer.writerow([fecha_hoy, st.session_state.usuario, st.session_state.score, total])
+            fecha_hoy = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             
-            # Marcamos que ya se guardó para que no se duplique si la página se recarga
-            st.session_state.datos_guardados = True
+            # Mapeamos los IDs exactos de tu formulario
+            datos = {
+                "entry.1586906349": fecha_hoy,
+                "entry.523046264": st.session_state.usuario,
+                "entry.1457258399": st.session_state.score,
+                "entry.1635102824": total
+            }
+            
+            try:
+                # Enviamos los datos por detrás usando la librería requests
+                requests.post(url_formulario, data=datos)
+                st.session_state.datos_guardados = True
+            except:
+                st.error("Hubo un pequeño problema de conexión al guardar, pero puedes ver tus resultados abajo.")
         
-        st.info(f"💾 Tus resultados se han guardado automáticamente. Puedes buscar el archivo **{archivo_csv}** en la carpeta de tu proyecto y abrirlo en Excel.")
+        st.info("💾 ¡Tus resultados se han guardado automáticamente en la base de datos!")
 
         # --- RESUMEN DE RESPUESTAS ---
         st.subheader("📊 Resultados de tu evaluación:")
@@ -80,7 +78,6 @@ else:
                 st.info(f"💡 Pista para repasar: {ans['hint']}")
                 
         if st.button("🔄 Volver a intentar", type="primary"):
-            # Reiniciamos el test pero conservamos el nombre del usuario
             st.session_state.current_question = 0
             st.session_state.score = 0
             st.session_state.questions_list = get_questions(15)
@@ -94,11 +91,9 @@ else:
         q_number = st.session_state.current_question + 1
         q = st.session_state.questions_list[st.session_state.current_question]
 
-        # Barra de progreso
         st.progress(q_number / total)
         st.write(f"**Pregunta {q_number} de {total}** | 👤 Alumno: **{st.session_state.usuario}**")
 
-        # Mostrar pregunta
         st.markdown(f"**{q['question']}**")
         if "code" in q:
             st.code(q["code"], language="python")
@@ -139,7 +134,6 @@ if st.session_state.usuario != "":
 
 st.sidebar.metric("Progreso", f"{progreso_visual}/15")
 
-# Botón que borra todo para que otro usuario pueda hacer el test
 if st.sidebar.button("🔄 Cambiar de Usuario", key="reiniciar_sidebar"):
     st.session_state.clear()
     st.rerun()

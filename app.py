@@ -46,27 +46,26 @@ else:
         # 3. ALMACENAMIENTO DE DATOS EN GOOGLE SHEETS
         # ==========================================
         if "datos_guardados" not in st.session_state:
-            # URL de tu formulario (cambiamos viewform por formResponse para que lo envíe en vez de mostrarlo)
             url_formulario = "https://docs.google.com/forms/d/e/1FAIpQLSdzbfxjZ0rDG3AN8zckxK1MlBzmIz609ILfOOekPPGf1xOd5A/formResponse"
             
             fecha_hoy = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
             
-            # Mapeamos los IDs exactos de tu formulario
+            # SOLUCIÓN: Convertimos los números (score y total) a texto con str()
             datos = {
                 "entry.1586906349": fecha_hoy,
                 "entry.523046264": st.session_state.usuario,
-                "entry.1457258399": st.session_state.score,
-                "entry.1635102824": total
+                "entry.1457258399": str(st.session_state.score),
+                "entry.1635102824": str(total)
             }
             
-            try:
-                # Enviamos los datos por detrás usando la librería requests
-                requests.post(url_formulario, data=datos)
+            # Quitamos el 'try/except' para que nos muestre si hay un error real
+            respuesta = requests.post(url_formulario, data=datos)
+            
+            if respuesta.status_code == 200:
                 st.session_state.datos_guardados = True
-            except:
-                st.error("Hubo un pequeño problema de conexión al guardar, pero puedes ver tus resultados abajo.")
-        
-        st.info("💾 ¡Tus resultados se han guardado automáticamente en la base de datos!")
+                st.info("💾 ¡Tus resultados se han guardado automáticamente en la base de datos!")
+            else:
+                st.error(f"❌ Error de conexión con Google. Código: {respuesta.status_code}")
 
         # --- RESUMEN DE RESPUESTAS ---
         st.subheader("📊 Resultados de tu evaluación:")
